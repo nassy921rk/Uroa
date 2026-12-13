@@ -1,0 +1,40 @@
+name: Build Uroa (Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v4
+
+      - name: Configure (JUCE 9.0.5 is downloaded here)
+        run: cmake -S . -B build -A x64
+
+      - name: Build (VST3 + Standalone)
+        run: cmake --build build --config Release --target Uroa_VST3 Uroa_Standalone --parallel
+
+      - name: Sound self-test
+        continue-on-error: true
+        run: |
+          cmake --build build --config Release --target UroaSoundTest --parallel
+          ./build/Release/UroaSoundTest.exe
+
+      - name: Collect files
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp -r build/Uroa_artefacts/Release/VST3/Uroa.vst3 dist/
+          cp build/Uroa_artefacts/Release/Standalone/Uroa.exe dist/
+
+      - name: Upload (download it from the run page)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Uroa-Windows
+          path: dist
+          if-no-files-found: error
